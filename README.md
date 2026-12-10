@@ -1,22 +1,45 @@
 # claude-code-statusline
 
-Claude Code の statusline を 3 行で描く bash スクリプト 1 本です。macOS 専用です。
+Claude Code の statusline を 3 行で描く bash スクリプト 1 本です。macOS 専用で、ダークテーマを前提にしています。
 
 ![3 行の statusline](https://github.com/user-attachments/assets/5cd659a7-8803-4d57-aacf-e1b9c68279eb)
 
-| 行 | 出すもの |
-|---|---|
-| 1 | 宛名（セッション間メッセージの宛先。名前を付けなくても自動で付く（例 `acme-web-43`）。セッション名と同じなら出さない）、課金先とプラン、モデル（色が付くのは各モデルの最新の版だけで、古い版はグレー）、reasoning effort、fast、Claude Code の版（追いついていれば薄く、遅れていれば赤）、session id（薄く。会話ログ `projects/<dir>/<id>.jsonl` を引く鍵で、宛先には使えない） |
-| 2 | パス、worktree 名、ブランチ、進行中の git 操作、conflicts、ahead/behind |
-| 3 | コンテキストの消費、セッションの課金額、プロンプトキャッシュ（warm の間は TTL と切れる時刻。miss の直後 5 分は miss の時刻と原因も。cold になったら TTL）、5h・週間・モデル別の枠（**90% を超えた枠は赤**） |
+## 3 行の中身
 
-**出さないものの方が多いです。** Claude Code が画面に常に出しているもの（PR の状態、セッション名、vim モード、変更行数）は重ねて出しません。スラッシュコマンドで見られるものも、窓が閉じたら見られなくなるものか、その数字が無いとコマンドを打つべきかも判断できないもの以外は出しません。
+色を外すと、次のように出ます。値が無い要素は出しません。Claude Code は行を右端で切るので、左の要素ほど狭い画面でも残ります。
+
+```
+acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.335  0f3a9c2e-5b7d-4e21-9c4a-8d2f6e1b3a70
+~/dev/acme-web  🌲fix-auth  worktree-fix-auth  merge  !1  ↑2 ↓1
+⣿⣿⣦   52%/1M  $3.46  cache 5m 19:42 miss 19:37 tools_changed +2 -1  5h:⣿⣤    31% 21:40  week:⣿⣿    40% Sat 16:00  Fable:⣿⣿⣀   44%
+```
+
+**1 行目: どのセッションか**
+
+- `acme-web-43` は宛名（セッション間メッセージの宛先）です。名前を付けなくても自動で付きます。セッション名と同じなら出しません。
+- `Anthropic(Max)` は課金先とプランです。Bedrock、Vertex、Foundry では課金先だけを出します。
+- `Opus 5.5` はモデルです。最新より古い版はグレーになります。その後ろに reasoning effort と、fast モードなら `fast` が付きます。
+- `v2.1.335` は Claude Code の版です。最新版より古いと赤、追いついていれば薄く出します。
+- 末尾の薄い文字列は session id です。会話ログ `~/.claude/projects/<dir>/<id>.jsonl` を引く鍵で、メッセージの宛先には使えません。
+
+**2 行目: どこを触っているか**
+
+- パス、worktree の名前（`🌲`）、ブランチです。detached HEAD では `HEAD@1a2b3c4` を赤で出します。
+- 進行中の git 操作（`merge`、`rebase 1/2`、`am`、`cherry-pick`、`revert`、`bisect`）を赤で出します。
+- `!1` は conflict のあるファイルの数、`↑2 ↓1` は upstream に対する ahead と behind です。
+
+**3 行目: どれだけ使ったか**
+
+- `52%/1M` はコンテキストの使用率とモデルの窓の大きさです。80% 以上で黄、90% 以上で赤になります。Claude Code 2.1.336 から、使用率は auto-compact の窓に対する値（`/context` と同じ）になりました。分母の `/1M` はモデルの窓のままです。
+- `$3.46` はセッションの課金額です。API の単価で計算した額なので、サブスクリプションでは請求額ではありません。
+- `cache 5m 19:42` はプロンプトキャッシュの TTL と切れる時刻です。miss の直後 5 分は `miss 19:37 tools_changed +2 -1` のように時刻と原因が付きます。放置して切れると `cold 5m` になります。
+- `5h:`、`week:`、`Fable:`（モデル別）は利用枠の使用率とリセット時刻です。`week:` とモデル別は 0% なら出しません。90% 以上の枠は赤になります。
+
+Claude Code が常に画面に出しているもの（PR の状態、セッション名、vim モード、変更行数）は重ねて出しません。
 
 ## インストール
 
-### Claude Code に頼む
-
-Claude Code に次の 1 文を貼れば、下の「手順」どおりに入れてくれます。
+Claude Code に次の 1 文を貼ると、下の「手順」どおりに入れてくれます。
 
 ```
 https://github.com/ist-j-ichikawa/claude-code-statusline の README の「手順」に従って、この statusline をインストールして。~/.claude/settings.json のほかの設定は消さないで、最後に「確かめる」のコマンドで 3 行出ることを見せて。
@@ -26,29 +49,28 @@ https://github.com/ist-j-ichikawa/claude-code-statusline の README の「手順
 
 上から順に実行します。何度実行しても同じ結果になります。
 
-**1. 要るものを確かめる**（macOS、`/bin/bash`、`jq`、`git`）
+**1. 要るものを確かめる**（macOS の `/bin/bash`、`jq`、`git`）
 
 ```sh
 uname -s            # Darwin
 command -v jq git   # 2 行とも出れば OK。jq が無ければ brew install jq
 ```
 
-**2. 取ってくる**
+**2. 取ってくる**（別の場所に置くなら、以下の `~/src/claude-code-statusline` を読み替えます）
 
 ```sh
-git clone https://github.com/ist-j-ichikawa/claude-code-statusline.git ~/src/claude-code-statusline
+[ -d ~/src/claude-code-statusline ] || git clone https://github.com/ist-j-ichikawa/claude-code-statusline.git ~/src/claude-code-statusline
 ```
 
-別の場所に置いた場合は、下の `~/src/claude-code-statusline` を読み替えてください。
+**3. settings に足す**
 
-**3. settings に足す**（ほかの設定は残したまま、`statusLine` だけを書き込みます。以前の版で入れた `subagentStatusLine` が残っていれば消します。元のファイルは `.bak` に残ります）
+`statusLine` だけを書き込み、ほかの設定は残します。以前の版で入れた `subagentStatusLine` は消します。書き込む直前の内容は `settings.json.bak` に残ります。settings が JSON として読めなければ、何も変えずに止まります。
 
 ```sh
 f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 d="$HOME/src/claude-code-statusline"
-[ -f "$f" ] || echo '{}' > "$f"
-cp "$f" "$f.bak"
-jq --arg d "$d" '
+[ -s "$f" ] || echo '{}' > "$f"
+jq empty "$f" && cp "$f" "$f.bak" && jq --arg d "$d" '
   .statusLine = {"type": "command", "command": ("/bin/bash " + $d + "/statusline-command.sh"), "refreshInterval": 30}
   | del(.subagentStatusLine)
 ' "$f.bak" > "$f"
@@ -61,19 +83,12 @@ printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"worksp
   | /bin/bash ~/src/claude-code-statusline/statusline-command.sh
 ```
 
-モデル名・パス・コンテキストの行が出れば入っています。Claude Code は次の描画から新しい statusline を使います（再起動は要りません）。
+モデル名、パス、コンテキストの 3 行が出れば動いています。Claude Code は次の描画から新しい statusline を使います。
 
-### 更新・元に戻す
+### 更新と削除
 
-- **更新**: `git -C ~/src/claude-code-statusline pull`（settings は触りません）
-  - **2.18.0 でサブエージェントの行（`--subagent`）を廃止しました**。Claude Code 2.1.326 で `subagentStatusLine` が非推奨になった（まだ動くが、いずれ止まる）ためです。settings に `subagentStatusLine` が残っていたら消してください（残っていても壊れませんが、Claude Code が非推奨の通知を出します）
-
-    ```sh
-    f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-    jq 'del(.subagentStatusLine)' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-    ```
-
-- **元に戻す**: settings から `statusLine`（と、以前の版で入れた `subagentStatusLine`）を消します
+- 更新: `git -C ~/src/claude-code-statusline pull`。settings は変わりません。
+- 削除: settings から消したあと、clone したディレクトリとキャッシュ（`${TMPDIR:-/tmp}/claude-statusline-v2-<UID>/`）を手で消します。
 
   ```sh
   f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
@@ -82,31 +97,24 @@ printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"worksp
 
 ### おすすめの設定
 
-- **`"timeFormat": "24-hour"`** をトップレベルに足すと、Claude Code 本体とこの statusline の時刻表記が揃います。既定の `auto` は locale 任せで、`en_US` 系では本体が 12 時間・この statusline が 24 時間になります。`timeZone` と `12-hour` / `24-hour` / `24-hour-utc` には追従します
-- `refreshInterval` の単位は**秒**です。30 で十分です（1 回の描画は約 50ms）
-- vim モードを使うなら、`statusLine.hideVimModeIndicator` は**付けないでください**。この statusline は vim モードを出さないので、付けると組み込みの `-- INSERT --` まで消えます
-- **ダークテーマ前提**です。白地では読みにくい色があります
+- トップレベルに `"timeFormat": "24-hour"` を足すと、Claude Code とこの statusline の時刻表記が揃います。既定の `auto` は locale に従うので、`en_US` 系では Claude Code だけが 12 時間表記になります。この statusline は `timeZone` と `timeFormat` に従います。
+- `refreshInterval` の単位は秒です。30 で足ります。
+- vim モードを使うなら、`statusLine.hideVimModeIndicator` は付けないでください。この statusline は vim モードを出さないので、付けると `-- INSERT --` がどこにも出なくなります。
 
-## 何を読み、どこと通信するか
+## 読むものと通信先
 
-- **stdin**: Claude Code が渡すセッションの JSON（モデル、パス、コンテキスト、課金額、枠など）
-- **git**: 2 行目のために、カレントのリポジトリで `git status` を 1 回走らせます（optional locks は取りません）
-- **Keychain と `/usage`**: プラン名とモデル別の週間枠は stdin に来ないので、Claude Code が Keychain に保存した OAuth トークンを読み、`https://api.anthropic.com/api/oauth/usage` に問い合わせます。トークンはコマンドラインに出さず、標準入力で curl に渡します。**問い合わせるのはこの 1 か所だけ**で、背景で走るので描画は待ちません
-- **キャッシュ**: 結果は `$TMPDIR/claude-statusline-v2-<UID>/` に 1 ファイル置きます（持ち主だけが読める `700`、5 分ごとに取り直し）
-- **Bedrock / Vertex / Foundry では Keychain も `/usage` も触りません**（OAuth のアカウントは課金先と関係ないため）
-- `CLAUDE_STATUSLINE_NO_NET=1` を環境変数に入れると、外への問い合わせを止められます（キャッシュは読みます）
-
-1 回の描画で外に起動するプロセスは `jq` 1 個と `git` 1 個です。
+- **毎回読むもの**: stdin のセッションの JSON、settings の `timeZone` と `timeFormat`、Claude Code が書いた `sessions/*.json`（宛名）と `cache/changelog.md`（最新の版）、今いるリポジトリの `git status`（ロックを取らず 1 回だけ）。起動する外部コマンドは `jq` 1 個と `git` 1 個です。`timeZone` を設定すると `jq` が 1 個増えます。
+- **5 分に 1 回、背景で取るもの**: プラン名とモデル別の枠は stdin に来ないので、Keychain の OAuth 資格情報を読み（無ければ `.credentials.json`）、`https://api.anthropic.com/api/oauth/usage` に問い合わせます。外と通信するのはここだけです。描画はこの取得を待ちません。トークンは curl に標準入力で渡し、コマンドラインにもキャッシュにも出しません。
+- **キャッシュ**: 結果は `${TMPDIR:-/tmp}/claude-statusline-v2-<UID>/` に置きます。ディレクトリは持ち主だけが入れる `700` です。24 時間取れなかった値は出しません。
+- Bedrock、Vertex、Foundry では Keychain も `/usage` も使いません。
+- `CLAUDE_STATUSLINE_NO_NET=1` を入れると、Keychain の読みと `/usage` への問い合わせを止めます。キャッシュに残った値は読みます。
 
 ## 参考: フッターのリンクのバッジ
 
-**これは statusline の機能ではありません。** Claude Code 本体の `footerLinksRegexes` は、会話の出力（ツールの結果と Claude の返答）に正規表現を当てて、マッチしたものをプロンプトの下のバッジにする別の機能です。相性がよいので、実際に使っている設定を置いておきます。
+statusline の機能ではありません。Claude Code の `footerLinksRegexes` は、会話に出た URL を正規表現で拾ってプロンプトの下にバッジとして出します。バッジは最大 5 個で新しいものが古いものを押し出すので、GitHub の PR と issue だけを入れています。ユーザーの `~/.claude/settings.json` に書きます（project の settings では読まれません）。
 
-```
-PR #57  issue #12
-```
-
-`~/.claude/settings.json` に足します（project の `.claude/settings.json` に書いても読まれません）。
+<details>
+<summary>実際に使っている設定</summary>
 
 ```json
 {
@@ -127,14 +135,11 @@ PR #57  issue #12
 }
 ```
 
-- 入れているのは GitHub の PR と issue の 2 種類だけです。バッジは最大 5 個で、新しいマッチが古いものを押し出すので、増やすほど大事なバッジが消えます
-- Slack は入れていません。会話に出る Slack のリンクの大半は自分で貼ったもので、バッジの対象になりません。逆に検索結果は 1 回で数十件のリンクを返すので、5 枠が埋まります
-- claude.ai の Artifact も入れていません。そのセッションで開いた Artifact は、本体がフッターの右端に `⧉` 付きで出します
-- 今のブランチの PR は、本体が自前のバッジで出します
+</details>
 
 ## 版
 
-`2.x` がこの README の 3 行の実装です。`1.x` は 5 行の別実装で、`v1.90.0` で凍結しました（使うならそのタグを checkout してください）。変更点は [CHANGELOG.md](CHANGELOG.md) にあります。
+`2.x` がこの README の 3 行の実装です。5 行の `1.x` は `v1.90.0` で凍結しました。変更点は [CHANGELOG.md](CHANGELOG.md) にあります。
 
 ## ライセンス
 
