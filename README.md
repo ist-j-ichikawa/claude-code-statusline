@@ -103,7 +103,7 @@ printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"worksp
 
 ## 読むものと通信先
 
-- **毎回読むもの**: stdin のセッションの JSON、settings の `timeZone` と `timeFormat`、Claude Code が書いた `sessions/*.json`（宛名）と `cache/changelog.md`（最新の版）、今いるリポジトリの `git status`（ロックを取らず 1 回だけ）。起動する外部コマンドは `jq` 1 個と `git` 1 個です。`timeZone` を設定すると `jq` が 1 個増えます。
+- **毎回読むもの**: stdin のセッションの JSON、settings の `timeZone` と `timeFormat`、Claude Code が書いた `sessions/*.json`（宛名）と `cache/changelog.md`（最新の版）、今いるリポジトリの `git status`（ロックを取らず 1 回だけ）。起動する外部コマンドは `jq` 1 個と `git` 1 個です。`timeZone` か `24-hour-utc` を設定すると `jq` が 1 個増えます。
 - **5 分に 1 回、背景で取るもの**: プラン名とモデル別の枠は stdin に来ないので、Keychain の OAuth 資格情報を読み（無ければ `.credentials.json`）、`https://api.anthropic.com/api/oauth/usage` に問い合わせます。外と通信するのはここだけです。描画はこの取得を待ちません。トークンは curl に標準入力で渡し、コマンドラインにもキャッシュにも出しません。
 - **キャッシュ**: 結果は `${TMPDIR:-/tmp}/claude-statusline-v2-<UID>/` に置きます。ディレクトリは持ち主だけが入れる `700` です。24 時間取れなかった値は出しません。
 - Bedrock、Vertex、Foundry では Keychain も `/usage` も使いません。
