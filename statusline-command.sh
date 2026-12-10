@@ -6,8 +6,8 @@ readonly CTX_OK=$'\033[38;5;82m'
 readonly DIM=$'\033[2m'
 readonly ANTH=$'\033[38;5;180m' BDCK=$'\033[38;5;72m' VTEX=$'\033[38;5;33m' FNDY=$'\033[38;5;39m'
 readonly GIT=$'\033[38;5;202m'
-readonly DIFF_ADD=$'\033[38;5;71m'
-readonly DIFF_DEL=$'\033[38;5;203m'
+readonly AHEAD_COL=$'\033[38;5;71m'
+readonly BEHIND_COL=$'\033[38;5;203m'
 readonly FABLE_PAL=(98 140 182)
 readonly OPUS_PAL=(130 173 215)
 readonly SONNET_PAL=(25 68 110 153)
@@ -19,7 +19,6 @@ readonly VEROLD="$RED"
 readonly EFFORT_LOW=$'\033[38;5;178m'
 readonly EFFORT_MED=$'\033[38;5;71m'
 readonly EFFORT_HIGH=$'\033[38;5;105m'
-readonly EFFORT="$EFFORT_HIGH"
 readonly EFFORT_XHIGH=$'\033[38;5;99m'
 readonly EFFORT_MAX_PAL=(99 170 209)
 
@@ -32,18 +31,15 @@ readonly WT_MARKER='/.claude/worktrees/'
 has_val() { [[ -n "$1" && "$1" != "null" ]]; }
 
 # パレットは ${PAL[@]+"${PAL[@]}"} で渡す（3.2 の set -u は空配列の "${a[@]}" で落ちる）
-gradient() { _paint 1 "$@"; }
-_paint() {
-  local _sweep=$1 _vn="$2" _txt="$3" _out="" _i _len=${#3} _idx
-  shift 3
+gradient() {
+  local _vn="$1" _txt="$2" _out="" _i _len=${#2} _idx
+  shift 2
   local _pal=("$@") _n=$#
   (( _n == 0 )) && { printf -v "$_vn" '%s' "$_txt"; return; }
   # 三項演算子にしない（3.2 は未選択の分岐も評価して 0 除算で落ちる）
   local _den=$(( 2 * (_len - 1) ))
   for ((_i=0; _i<_len; _i++)); do
-    if   ((_sweep && _den > 0)); then _idx=$(( (2 * _i * (_n - 1) + _len - 1) / _den ))
-    elif ((_sweep));             then _idx=0
-    else                              _idx=$(( _i % _n )); fi
+    if ((_den > 0)); then _idx=$(( (2 * _i * (_n - 1) + _len - 1) / _den )); else _idx=0; fi
     _out+=$'\033[38;5;'"${_pal[_idx]}"'m'"${_txt:_i:1}"
   done
   printf -v "$_vn" '%s%s' "$_out" "$RST"
@@ -90,12 +86,6 @@ model_color() {
   esac
 }
 
-fmt_ctx_size() {
-  format_tokens "$1" "$2"
-  local _v="${!2}"
-  printf -v "$2" '%s' "${_v/.0/}"
-}
-
 # 公式名は Free / Pro / Max / Ultra / Team / Enterprise。Keychain は旧名のまま
 # （subscriptionType=max、rateLimitTier=default_claude_max_5x / _20x）なので表示側で畳む。
 # rateLimitTier は未文書で増えうるので値を列挙せず、suffix が Nx かだけ見る（Enterprise も _max_5x を持つ）。
@@ -124,10 +114,9 @@ effort_color() {
   case "$2" in
     low)    printf -v "$1" '%s' "${EFFORT_LOW}$2${RST}" ;;
     medium) printf -v "$1" '%s' "${EFFORT_MED}$2${RST}" ;;
-    high)   printf -v "$1" '%s' "${EFFORT_HIGH}$2${RST}" ;;
     xhigh)  printf -v "$1" '%s' "${EFFORT_XHIGH}$2${RST}" ;;
     max)    gradient "$1" "$2" ${EFFORT_MAX_PAL[@]+"${EFFORT_MAX_PAL[@]}"} ;;
-    *)      printf -v "$1" '%s' "${EFFORT}$2${RST}" ;;
+    *)      printf -v "$1" '%s' "${EFFORT_HIGH}$2${RST}" ;;   # high と未知のレベル
   esac
 }
 
@@ -151,8 +140,6 @@ braille_bar() {
   [[ "$pct" =~ ^[0-9]+$ ]] || { printf -v "$2" '%s' '     '; return; }
   local b0=' ' b1='⣀' b2='⣄' b3='⣤' b4='⣦' b5='⣶' b6='⣷' b7='⣿'
   local _bb="" level=$((pct * width * 7 / 100)) i seg varname
-  ((level > width * 7)) && level=$((width * 7))
-  ((level < 0)) && level=0
   for ((i = 0; i < width; i++)); do
     seg=$((level - i * 7))
     ((seg < 0)) && seg=0
@@ -172,16 +159,6 @@ color_by_threshold() {
   else printf -v "$4" '%s' "$CTX_OK"; fi
 }
 
-format_tokens() {
-  local tok=$1
-  [[ "$tok" =~ ^[0-9]+$ ]] || { printf -v "$2" '%s' '?'; return; }
-  if ((tok >= 1000000)); then printf -v "$2" '%d.%dM' $((tok / 1000000)) $((tok % 1000000 / 100000))
-  elif ((tok >= 1000)); then printf -v "$2" '%d.%dk' $((tok / 1000)) $((tok % 1000 / 100))
-  else printf -v "$2" '%d' "$tok"
-  fi
-}
-
-
 # --subagent で呼ばれたら何も出さない（出すと本体が non-JSON line として行ごとにログへ書く）
 [[ "${1:-}" == "--subagent" ]] && exit 0
 
@@ -189,22 +166,23 @@ readonly CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
 # 資格情報と Keychain の suffix は上流では CLAUDE_SECURESTORAGE_CONFIG_DIR 側で決まる（定義済みなら空でも優先）。
 # hash の元は env の値そのまま（上流は NFC 正規化だけで、パス解決も末尾 / の除去もしない）。
+# DEFAULT_HASH_DIR は CLAUDE_SECURESTORAGE_CONFIG_DIR 未設定時の hash の元（CLAUDE_CONFIG_DIR も未設定なら空 = suffix 無し）
+readonly DEFAULT_HASH_DIR="${CLAUDE_CONFIG_DIR:+$CONFIG_DIR}"
 if [[ -n "${CLAUDE_SECURESTORAGE_CONFIG_DIR+x}" ]]; then
   readonly SECURESTORAGE_DIR="${CLAUDE_SECURESTORAGE_CONFIG_DIR:-$HOME/.claude}"
   readonly SECURESTORAGE_HASH_DIR="${CLAUDE_SECURESTORAGE_CONFIG_DIR}"
 else
   readonly SECURESTORAGE_DIR="$CONFIG_DIR"
-  readonly SECURESTORAGE_HASH_DIR="${CLAUDE_CONFIG_DIR:+$CONFIG_DIR}"
+  readonly SECURESTORAGE_HASH_DIR="$DEFAULT_HASH_DIR"
 fi
 
 readonly COLD=$'\033[38;5;111m'
 readonly CACHE_WARM=$'\033[38;5;209m'
 readonly LIMIT_COL=$'\033[38;5;116m'
 
-
 readonly CACHE_BASE="${CLAUDE_STATUSLINE_V2_CACHE_DIR:-${TMPDIR:-/tmp}/claude-statusline-v2-$UID}"
 _cfgk="${CONFIG_DIR//\//_}"
-if [[ "$SECURESTORAGE_HASH_DIR" != "${CLAUDE_CONFIG_DIR:+$CONFIG_DIR}" ]]; then
+if [[ "$SECURESTORAGE_HASH_DIR" != "$DEFAULT_HASH_DIR" ]]; then
   _cfgk="${_cfgk}__${SECURESTORAGE_HASH_DIR//\//_}"
 fi
 readonly CFG_KEY="$_cfgk"
@@ -220,10 +198,11 @@ readonly _USEP=$'\037'
 # boolean は == false / == true で読む（// は false を absent に畳む）。
 model="" model_id="" effort_level="" current_dir="." wt_name="" used_pct="" ctx_size=0
 five_pct="" five_at="" seven_pct="" seven_at="" session_id="" session_name="" cc_version="" cost_cents=0
-pc_state="" pc_cause="" pc_ttl="" pc_ep="" pc_exp="" pc_ml="" pc_mt="" pc_detail="" _NOW=0 fast_mode=false _jq_ok=1
+pc_state="" pc_cause="" pc_ttl="" pc_ep="" pc_exp="" pc_ml="" pc_mt="" _NOW=0 fast_mode=false _jq_ok=1
 tz_setting="" tf_setting="" five_ep="" seven_ep=""
 # settings は --rawfile + fromjson? で開く（--slurpfile は壊れた JSON で抽出ごと abort する）。fromjson? は [] や 5 を通し、
 # 素の形では空ストリームになって @sh の行が消えるので objects // {} で受ける。--rawfile は実在するファイルを要求する。
+# jq は空の stdin で rc=0 のまま何も出さないので、出力が空のときも失敗とみなす（eval の前の [[ -n ]]）。
 _settings_file="${CONFIG_DIR}/settings.json"
 [[ -f "$_settings_file" && -r "$_settings_file" ]] || _settings_file=/dev/null
 _jq=$(jq -r --rawfile _settings "$_settings_file" '
@@ -248,23 +227,21 @@ _jq=$(jq -r --rawfile _settings "$_settings_file" '
   @sh "cost_cents=\(.cost?.total_cost_usd? // 0 | if type != "number" then 0 else . * 100 | round end)",
   @sh "fast_mode=\(.fast_mode? == true)",
   @sh "pc_state=\(if (.prompt_cache|type) == "object" then (if .prompt_cache.caching_observed == false then "" elif .prompt_cache.warm == false then "cold" else "warm" end) else "" end)",
-  @sh "pc_cause=\((.prompt_cache?.last_miss_cause?.causes? // []) | if type != "array" or length == 0 then "" else (.[0] | tostring | gsub("[[:cntrl:]]"; " ")) end)",
   @sh "pc_ttl=\(.prompt_cache?.ttl? // "" | tostring | if test("^[0-9]+[smh]$") then . else "" end)",
   @sh "pc_ep=\(.prompt_cache?.expires_at? // null | if type != "number" then "" else floor end)",
   @sh "pc_exp=\(.prompt_cache?.expires_at? // null | if type != "number" or . <= now then "" else ((. / 60 | floor) * 60 | strflocaltime("%H:%M")) end)",
   @sh "pc_ml=\(.prompt_cache?.last_miss_at? // null | if type != "number" or (now - .) < 0 or (now - .) >= 300 then "" else floor end)",
   @sh "pc_mt=\(.prompt_cache?.last_miss_at? // null | if type != "number" or (now - .) < 0 or (now - .) >= 300 then "" else ((. / 60 | floor) * 60 | strflocaltime("%H:%M")) end)",
-  @sh "pc_detail=\((.prompt_cache?.last_miss_cause? // null) | if type != "object" then "" else
+  @sh "pc_cause=\((.prompt_cache?.last_miss_cause? // null) | if type != "object" then "" else
     ((.causes? // []) | if type == "array" and length > 0 then (.[0] | tostring) else "" end) as $c0
-    | if $c0 == "tools_changed" then
-        [(.tools_added? | if type == "number" and . > 0 then "+\(floor)" else empty end),
-         (.tools_removed? | if type == "number" and . > 0 then "-\(floor)" else empty end)] | join(" ")
-      else "" end end)",
+    | [($c0 | gsub("[[:cntrl:]]"; " ")),
+       (if $c0 == "tools_changed" then
+          (.tools_added? | if type == "number" and . > 0 then "+\(floor)" else empty end),
+          (.tools_removed? | if type == "number" and . > 0 then "-\(floor)" else empty end)
+        else empty end)] | join(" ") end)",
   @sh "cc_version=\(.version? // "" | tostring | gsub("[[:cntrl:]]"; " "))",
   @sh "_NOW=\(now|floor)"
-' 2>/dev/null) && eval "$_jq" || _jq_ok=""
-# jq は空の stdin で rc=0 のまま何も出さないので、出力が空のときも失敗とみなす
-[[ -n "$_jq" ]] || _jq_ok=""
+' 2>/dev/null) && [[ -n "$_jq" ]] && eval "$_jq" || _jq_ok=""
 
 # 曜日は %w から固定の英語名で引く（%a は LC_TIME 依存）。不正な TZ は libc が黙って UTC にするが、
 # 本体はシステムのゾーンに戻るので落とす（-f だけでは zone.tab のような TZif でない通常ファイルを通すので TZif マジックで見る）。
@@ -317,7 +294,6 @@ fmt_time seven_at "$seven_at"
 fmt_time pc_exp "$pc_exp"
 fmt_time pc_mt "$pc_mt"
 [[ "$cost_cents" =~ ^[0-9]+$ ]] || cost_cents=0
-[[ "$_NOW" =~ ^[0-9]+$ ]] || _NOW=0
 
 # 宛先は sessions/<pid>.json の name（stdin の session_name は表示名で宛先ではない）。formerNames から先は過去の名前なので捨てる。
 peer=""
@@ -339,12 +315,11 @@ fi
 provider=""
 if [[ "$model_id" =~ ^(global|jp|us-gov|us|eu|au|apac)\. ]] \
    || [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" ]] || [[ "${CLAUDE_CODE_USE_MANTLE:-}" == "1" ]]; then
-  provider="bedrock"
-elif [[ "${CLAUDE_CODE_USE_VERTEX:-}" == "1" ]];  then provider="vertex"
-elif [[ "${CLAUDE_CODE_USE_FOUNDRY:-}" == "1" ]]; then provider="foundry"
+  provider="${BDCK}Bedrock${RST}"
+elif [[ "${CLAUDE_CODE_USE_VERTEX:-}" == "1" ]];  then provider="${VTEX}Vertex${RST}"
+elif [[ "${CLAUDE_CODE_USE_FOUNDRY:-}" == "1" ]]; then provider="${FNDY}Foundry${RST}"
 fi
 
-_C_plan="" _C_tier="" _C_tz="" _C_lim="" _C_at_plan=0 _C_at_lim=0 _C_ok_plan=0 _C_ok_lim=0
 read_acct_cache() {
   _C_plan="" _C_tier="" _C_tz="" _C_lim="" _C_at_plan=0 _C_at_lim=0 _C_ok_plan=0 _C_ok_lim=0
   [[ -r "$ACCT_CACHE" ]] || return 0
@@ -396,13 +371,12 @@ write_acct_cache() {
 }
 
 plan_type="" rate_tier="" scoped=""
-fetch_account() {
-  [[ -z "$provider" ]] || return 0
+if [[ -z "$provider" ]]; then
   read_acct_cache
   plan_type="$_C_plan" rate_tier="$_C_tier" scoped="$_C_lim"
   (( _NOW - _C_ok_plan > ACCT_MAX_AGE )) && { plan_type="" rate_tier=""; }
   (( _NOW - _C_ok_lim  > ACCT_MAX_AGE )) && scoped=""
-  local _need=""
+  _need=""
   (( _NOW - _C_at_plan > ACCT_TTL )) && _need=1
   (( _NOW - _C_at_lim  > ACCT_TTL )) && _need=1
   if [[ -n "$_need" && -z "${CLAUDE_STATUSLINE_NO_NET:-}" ]]; then
@@ -473,21 +447,17 @@ fetch_account() {
       _refresh_account >/dev/null 2>&1 & disown
     fi
   fi
-  return 0
-}
-fetch_account
+fi
 
 _repo="" _gd="" _d="$current_dir"
-while [[ -n "$_d" && "$_d" != "/" ]]; do
-  if [[ -e "$_d/.git" ]]; then _repo="$_d"; break; fi
-  # ${_d%/*} は / の無い文字列を変えないので、ここで抜けないと "." で無限ループになる
-  [[ "$_d" == */* ]] || break
-  _d="${_d%/*}"
+# 最後は _d="" で "/.git" を見て抜ける。${_d%/*} は / の無い文字列を変えないので、"." などは "" へ落とす（無限ループ防止）
+while :; do
+  if [[ -e "$_d/.git" ]]; then _repo="${_d:-/}"; break; fi
+  [[ -n "$_d" ]] || break
+  if [[ "$_d" == */* ]]; then _d="${_d%/*}"; else _d=""; fi
 done
-[[ -z "$_repo" && -e "/.git" ]] && _repo="/"
-if [[ -z "$_repo" ]]; then
-  :
-elif [[ -d "$_repo/.git" ]]; then
+# _repo が空なら "$_repo/.git" は /.git で、ループの最後に無いと確かめてある
+if [[ -d "$_repo/.git" ]]; then
   _gd="$_repo/.git"
 elif [[ -f "$_repo/.git" ]]; then
   # worktree と submodule は `.git` が **`gitdir: <path>` 1 行のファイル**。相対パスもありうる。
@@ -499,7 +469,7 @@ elif [[ -f "$_repo/.git" ]]; then
 fi
 
 # -uno でも unmerged の u 行は消えないので、conflicts もこの 1 回で数えられる
-branch="" ahead="" behind="" conflicts=0 _oid="" _detached=""
+branch="" ahead="" behind="" conflicts=0 _oid="" _branch_col="$GIT"
 if [[ -n "$_repo" ]]; then
   while IFS= read -r _l; do
     case "$_l" in
@@ -510,9 +480,8 @@ if [[ -n "$_repo" ]]; then
     esac
   done < <(git -C "$_repo" --no-optional-locks status --porcelain=v2 -b -uno 2>/dev/null)
 fi
-_detached=""
 if [[ "$branch" == "(detached)" ]]; then
-  _detached=1
+  _branch_col="$RED"
   if [[ "$_oid" =~ ^[0-9a-f]{7,} ]]; then branch="HEAD@${_oid:0:7}"; else branch="HEAD"; fi
 fi
 # upstream が無いと # branch.ab は出ない（空のまま算術に入れると毎描画 stderr に漏れる）
@@ -562,15 +531,9 @@ line1=() line2=() line3=()
 
 [[ -n "$_jq_ok" ]] || line1+=("${RED}jq error${RST}")
 has_val "$peer" && line1+=("$peer")
-case "$provider" in
-  bedrock) line1+=("${BDCK}Bedrock${RST}") ;;
-  vertex)  line1+=("${VTEX}Vertex${RST}") ;;
-  foundry) line1+=("${FNDY}Foundry${RST}") ;;
-  *) if has_val "$plan_type"; then
-       plan_label _pl "$plan_type" "$rate_tier"
-       line1+=("${ANTH}Anthropic(${_pl})${RST}")
-     fi ;;
-esac
+if [[ -n "$provider" ]]; then line1+=("$provider")
+elif has_val "$plan_type"; then plan_label _pl "$plan_type" "$rate_tier"; line1+=("${ANTH}Anthropic(${_pl})${RST}")
+fi
 # 本体は display_name に " (1M context)" を付けてくる（1M は 3 行目の分母 /1M が示す）
 if has_val "$model"; then
   _mshow="${model% (1M context)}"
@@ -583,20 +546,24 @@ has_val "$session_id" && line1+=("${DIM}${session_id}${RST}")
 
 [[ "$_path" != "." ]] && line2+=("$_path")
 has_val "$wt_name" && line2+=("${DIM}🌲${wt_name}${RST}")
-if has_val "$branch"; then
-  if [[ -n "$_detached" ]]; then line2+=("${RED}${branch}${RST}"); else line2+=("${GIT}${branch}${RST}"); fi
-fi
+has_val "$branch" && line2+=("${_branch_col}${branch}${RST}")
 has_val "$op" && line2+=("${RED}${op}${RST}")
 ((conflicts > 0)) && line2+=("${RED}!${conflicts}${RST}")
 _chg=""
-((ahead  > 0)) && _chg="${DIFF_ADD}↑${ahead}${RST}"
-((behind > 0)) && _chg="${_chg:+$_chg }${DIFF_DEL}↓${behind}${RST}"
+((ahead  > 0)) && _chg="${AHEAD_COL}↑${ahead}${RST}"
+((behind > 0)) && _chg="${_chg:+$_chg }${BEHIND_COL}↓${behind}${RST}"
 [[ -n "$_chg" ]] && line2+=("$_chg")
 
 if [[ "$used_pct" =~ ^[0-9]+$ ]]; then
   braille_bar "$used_pct" _bar
   color_by_threshold "$used_pct" "$LIMIT_HI" 80 _cc
-  _den=""; ((ctx_size > 0)) && { fmt_ctx_size "$ctx_size" _ds; _den="/$_ds"; }
+  _den=""
+  if ((ctx_size > 0)); then
+    if   ((ctx_size >= 1000000)); then _den="/$((ctx_size / 1000000)).$((ctx_size % 1000000 / 100000))M"
+    elif ((ctx_size >= 1000));    then _den="/$((ctx_size / 1000)).$((ctx_size % 1000 / 100))k"
+    else _den="/$ctx_size"; fi
+    _den="${_den/.0/}"   # 1.0M → 1M
+  fi
   line3+=("${_cc}${_bar} ${used_pct}%${_den}${RST}")
 fi
 if ((cost_cents > 0)); then
@@ -608,7 +575,7 @@ fi
 if [[ "$pc_state" == "cold" ]]; then
   line3+=("${COLD}cold${pc_ttl:+ $pc_ttl}${RST}")
 elif [[ "$pc_state" == "warm" && -n "$pc_ttl$pc_exp" ]]; then
-  _pcw=""; [[ -n "$pc_mt" ]] && _pcw=" miss ${pc_mt}${pc_cause:+ $pc_cause}${pc_detail:+ $pc_detail}"
+  _pcw=""; [[ -n "$pc_mt" ]] && _pcw=" miss ${pc_mt}${pc_cause:+ $pc_cause}"
   line3+=("${CACHE_WARM}cache${pc_ttl:+ $pc_ttl}${pc_exp:+ $pc_exp}${_pcw}${RST}")
 fi
 if [[ "$five_pct" =~ ^[0-9]+$ ]]; then
@@ -636,7 +603,7 @@ while [[ -n "$_rest" ]]; do
   ((10#$_mpct > 0)) || continue
   fmt_time _mrst "$_mrst"
   [[ -n "$_week_shown" && "$_mrst" == "$seven_at" ]] && _mrst=""
-  model_color _mcol "$_mname" "$_mname"
+  model_color _mcol "$_mname"
   braille_bar "$_mpct" _mb
   _ecol=""
   if [[ "$_mcol" == *$'\033['* ]]; then
