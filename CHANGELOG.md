@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.22.0] - 2026-12-11
+
+### Changed
+
+- `statusline-command.sh` のコメントを、コードからは読めない制約とその理由だけに絞りました（773 行 → 46 行）。版ごとの経緯や却下した案は、この CHANGELOG と git の履歴に残っています。呼び出し元の無い `osc8`・`editor_url`・`rainbow`・`fmt_elapsed`・`FORK_GLYPH` も消しました。スクリプトは 1411 行から 666 行になりました。表示と動作は変わりません
+
 ## [2.21.0] - 2026-12-03
 
 ### Changed
