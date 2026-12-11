@@ -533,7 +533,7 @@ has_val "$peer" && line1+=("$peer")
 if [[ -n "$provider" ]]; then line1+=("$provider")
 elif has_val "$plan_type"; then plan_label _pl "$plan_type" "$rate_tier"; line1+=("${ANTH}Anthropic(${_pl})${RST}")
 fi
-# 本体は display_name に " (1M context)" を付けてくる
+# " (1M context)" は落とす（残すとグラデのスイープが伸びて色が読めない）
 if has_val "$model"; then
   _mshow="${model% (1M context)}"
   model_color _mc "$_mshow" "$model_id"; line1+=("$_mc")
@@ -556,7 +556,7 @@ _chg=""
 if [[ "$used_pct" =~ ^[0-9]+$ ]]; then
   braille_bar "$used_pct" _bar
   color_by_threshold "$used_pct" "$LIMIT_HI" 80 _cc
-  # used_percentage は auto-compact の窓に対する値（2.1.336〜）。context_window_size はモデルの窓なので分母に並べない
+  # used_percentage は auto-compact の窓に対する値で、context_window_size（モデルの窓）とは分母が違うので並べない
   line3+=("${_cc}${_bar} ${used_pct}%${RST}")
 fi
 if ((cost_cents > 0)); then

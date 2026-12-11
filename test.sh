@@ -320,10 +320,11 @@ done
 
 echo "── ゲージ ──"
 # **ゲージは数値の代わりではなく、数値の隣に置く比較の道具**（単独では 5% と 40% が読めない）
+# context は % で終わり、分母を付けない（% は auto-compact の窓に対する値で、context_window_size はモデルの窓）
 for pct in 0 1 4 43 88 100; do
   setup
-  L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s}}' "$D" "$pct")" 3)
-  check "context ${pct}% にゲージと数値が並ぶ" "$(has "${pct}%" "$L")" "$L"
+  L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s,"context_window_size":1000000}}' "$D" "$pct")" 3)
+  check "context ${pct}% にゲージと数値が並び、分母を付けない" "$(all "$([[ "$L" == *" ${pct}%" ]] && echo 1)" "$(no '1M' "$L")")" "$L"
 done
 setup
 L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":100}}' "$D")" 3)
@@ -408,14 +409,6 @@ check "\$HOME を前方一致で畳まない（~2/dev にしない）" "$(no '~2
 setup
 L=$(HOME=/nonexistent-home render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"/nonexistent-home/dev"},"context_window":{"used_percentage":31}}')" 2)
 check "\$HOME 配下は畳む" "$(has '~/dev' "$L")" "$L"
-
-# **⑤ context の % に分母を付けない。** 2.1.336 から used_percentage は auto-compact の窓に対する値で、
-# context_window_size（モデルの窓）と並べると「1M のうち 50%」と誤読させる。% が残ることと対にする
-setup
-P=$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":31,"context_window_size":1000000}}' "$D")
-L=$(render "$P" 3); O=$(render "$P")
-check "context の % は出す" "$(has ' 31%' "$L")" "$L"
-check "context に分母 /1M を付けない" "$(all "$([[ "$L" == *' 31%' ]] && printf 1)" "$(no '1M' "$O")" "$(no '1000' "$O")")" "$O"
 
 # **⑥ 表示に載る文字列の制御文字**（改行が 3 行契約を割り、ESC が ANSI 注入になる）
 for fld in current_dir model version; do

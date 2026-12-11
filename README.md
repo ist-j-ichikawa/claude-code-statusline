@@ -79,7 +79,7 @@ jq empty "$f" && cp "$f" "$f.bak" && jq --arg d "$d" '
 **4. 確かめる**
 
 ```sh
-printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"'"$PWD"'"},"context_window":{"used_percentage":42,"context_window_size":1000000}}' \
+printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"'"$PWD"'"},"context_window":{"used_percentage":42}}' \
   | /bin/bash ~/src/claude-code-statusline/statusline-command.sh
 ```
 
