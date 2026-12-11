@@ -196,7 +196,7 @@ readonly _USEP=$'\037'
 
 # 入れ子の index は各段に ?（? は直前の 1 段にしか効かない）。// "" は型変更を防がないので算術と時刻整形は type != "number" で守る。
 # boolean は == false / == true で読む（// は false を absent に畳む）。
-model="" model_id="" effort_level="" current_dir="." wt_name="" used_pct="" ctx_size=0
+model="" model_id="" effort_level="" current_dir="." wt_name="" used_pct=""
 five_pct="" five_at="" seven_pct="" seven_at="" session_id="" session_name="" cc_version="" cost_cents=0
 pc_state="" pc_cause="" pc_ttl="" pc_ep="" pc_exp="" pc_ml="" pc_mt="" _NOW=0 fast_mode=false _jq_ok=1
 tz_setting="" tf_setting="" five_ep="" seven_ep=""
@@ -215,7 +215,6 @@ _jq=$(jq -r --rawfile _settings "$_settings_file" '
   @sh "current_dir=\(.workspace?.current_dir? // .cwd? // "." | tostring | gsub("[[:cntrl:]]"; " "))",
   @sh "wt_name=\(.worktree?.name? // "" | tostring | gsub("[[:cntrl:]]"; " "))",
   @sh "used_pct=\(.context_window?.used_percentage? // null | if type != "number" then "" else round end)",
-  @sh "ctx_size=\(.context_window?.context_window_size? // 0 | if type != "number" then 0 else floor end)",
   @sh "five_pct=\(.rate_limits?.five_hour?.used_percentage? // null | if type != "number" then "" else round end)",
   @sh "five_ep=\(.rate_limits?.five_hour?.resets_at? // null | if type != "number" then "" else floor end)",
   @sh "five_at=\(.rate_limits?.five_hour?.resets_at? // null | if type != "number" then "" elif . <= now then "now" else (((. + 30) / 60 | floor) * 60 | strflocaltime("%H:%M")) end)",
@@ -534,7 +533,7 @@ has_val "$peer" && line1+=("$peer")
 if [[ -n "$provider" ]]; then line1+=("$provider")
 elif has_val "$plan_type"; then plan_label _pl "$plan_type" "$rate_tier"; line1+=("${ANTH}Anthropic(${_pl})${RST}")
 fi
-# 本体は display_name に " (1M context)" を付けてくる（1M は 3 行目の分母 /1M が示す）
+# 本体は display_name に " (1M context)" を付けてくる
 if has_val "$model"; then
   _mshow="${model% (1M context)}"
   model_color _mc "$_mshow" "$model_id"; line1+=("$_mc")
@@ -557,14 +556,8 @@ _chg=""
 if [[ "$used_pct" =~ ^[0-9]+$ ]]; then
   braille_bar "$used_pct" _bar
   color_by_threshold "$used_pct" "$LIMIT_HI" 80 _cc
-  _den=""
-  if ((ctx_size > 0)); then
-    if   ((ctx_size >= 1000000)); then _den="/$((ctx_size / 1000000)).$((ctx_size % 1000000 / 100000))M"
-    elif ((ctx_size >= 1000));    then _den="/$((ctx_size / 1000)).$((ctx_size % 1000 / 100))k"
-    else _den="/$ctx_size"; fi
-    _den="${_den/.0/}"   # 1.0M → 1M
-  fi
-  line3+=("${_cc}${_bar} ${used_pct}%${_den}${RST}")
+  # used_percentage は auto-compact の窓に対する値（2.1.336〜）。context_window_size はモデルの窓なので分母に並べない
+  line3+=("${_cc}${_bar} ${used_pct}%${RST}")
 fi
 if ((cost_cents > 0)); then
   printf -v _cost '$%d.%02d' $((cost_cents / 100)) $((cost_cents % 100))

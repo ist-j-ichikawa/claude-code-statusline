@@ -409,11 +409,13 @@ setup
 L=$(HOME=/nonexistent-home render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"/nonexistent-home/dev"},"context_window":{"used_percentage":31}}')" 2)
 check "\$HOME 配下は畳む" "$(has '~/dev' "$L")" "$L"
 
-# **⑤ `context_window_size` が整数でないと `(( ))` が毎描画 stderr に漏れる**
+# **⑤ context の % に分母を付けない。** 2.1.336 から used_percentage は auto-compact の窓に対する値で、
+# context_window_size（モデルの窓）と並べると「1M のうち 50%」と誤読させる。% が残ることと対にする
 setup
-O=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":31,"context_window_size":1000000.5}}' "$D")")
-check "ctx_size が小数でも stderr が空" "$(empty "$ERR")" "$(cat "$ERR")"
-check "ctx_size が小数でも分母を出す" "$(has '/1M' "$O")" "$O"
+P=$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":31,"context_window_size":1000000}}' "$D")
+L=$(render "$P" 3); O=$(render "$P")
+check "context の % は出す" "$(has ' 31%' "$L")" "$L"
+check "context に分母 /1M を付けない" "$(all "$([[ "$L" == *' 31%' ]] && printf 1)" "$(no '1M' "$O")" "$(no '1000' "$O")")" "$O"
 
 # **⑥ 表示に載る文字列の制御文字**（改行が 3 行契約を割り、ESC が ANSI 注入になる）
 for fld in current_dir model version; do

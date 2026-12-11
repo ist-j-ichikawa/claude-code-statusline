@@ -11,7 +11,7 @@ Claude Code の statusline を 3 行で描く bash スクリプト 1 本です�
 ```
 acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.335  0f3a9c2e-5b7d-4e21-9c4a-8d2f6e1b3a70
 ~/dev/acme-web  🌲fix-auth  worktree-fix-auth  merge  !1  ↑2 ↓1
-⣿⣿⣦   52%/1M  $3.46  cache 5m 19:42 miss 19:37 tools_changed +2 -1  5h:⣿⣤    31% 21:40  week:⣿⣿    40% Sat 16:00  Fable:⣿⣿⣀   44%
+⣿⣿⣦   52%  $3.46  cache 5m 19:42 miss 19:37 tools_changed +2 -1  5h:⣿⣤    31% 21:40  week:⣿⣿    40% Sat 16:00  Fable:⣿⣿⣀   44%
 ```
 
 **1 行目: どのセッションか**
@@ -30,7 +30,7 @@ acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.335  0f3a9c2e-5b7d-4e21-9c4a-
 
 **3 行目: どれだけ使ったか**
 
-- `52%/1M` はコンテキストの使用率とモデルの窓の大きさです。80% 以上で黄、90% 以上で赤になります。Claude Code 2.1.336 から、使用率は auto-compact の窓に対する値（`/context` と同じ）になりました。分母の `/1M` はモデルの窓のままです。
+- `52%` はコンテキストの使用率です。auto-compact の窓に対する値で、`/context` と同じ数になります（Claude Code 2.1.336 から）。80% 以上で黄、90% 以上で赤になります。
 - `$3.46` はセッションの課金額です。API の単価で計算した額なので、サブスクリプションでは請求額ではありません。
 - `cache 5m 19:42` はプロンプトキャッシュの TTL と切れる時刻です。miss の直後 5 分は `miss 19:37 tools_changed +2 -1` のように時刻と原因が付きます。放置して切れると `cold 5m` になります。
 - `5h:`、`week:`、`Fable:`（モデル別）は利用枠の使用率とリセット時刻です。`week:` とモデル別は 0% なら出しません。90% 以上の枠は赤になります。
