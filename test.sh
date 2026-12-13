@@ -124,7 +124,7 @@ for bad in \
   '{"version":1,"model":"s","effort":"s","workspace":"s","context_window":"s","rate_limits":"s","cost":"s","prompt_cache":"s","worktree":7}' \
   '{"rate_limits":{"five_hour":"s","seven_day":3},"prompt_cache":{"last_miss_cause":"s"},"cost":{"total_cost_usd":"s"},"context_window":{"used_percentage":"s"}}' \
   '{"effort":"high"}' '{"model":5}' '{"cost":{"total_cost_usd":null}}' '{"fast_mode":{}}' '{"fast_mode":"true"}' \
-  '{"worktree":{"name":"n","original_cwd":["x"],"branch":3}}'
+  '{"worktree":{"name":"n","original_cwd":["x"],"path":{},"branch":3}}'
 do
   setup
   O=$(render "$bad")
@@ -325,8 +325,10 @@ echo "── ゲージ ──"
 for pct in 0 1 4 43 88 100; do
   setup
   L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s,"context_window_size":1000000}}' "$D" "$pct")" 3)
-  check "context ${pct}% にゲージと数値が並ぶ" "$(has "${pct}%" "$L")" "$L"
+  N=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s}}' "$D" "$pct")" 3)
+  check "context ${pct}% の数値が出る" "$(has "${pct}%" "$L")" "$L"
   check "context ${pct}% に分母を付けない" "$(no '1M' "$L")" "$L"
+  check "context ${pct}% は context_window_size の有無で変わらない" "$([ "$L" = "$N" ] && echo 1)" "$L / $N"
 done
 setup
 L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":100}}' "$D")" 3)
@@ -455,6 +457,16 @@ check "ブランチが worktree.branch と同じなら出さない（🌲 と重
   "$(all "$(no 'zz-wt-br' "$L")" "$(has '🌲feat' "$L")" "$(has "$_wr/orig" "$L")")" "$L"
 setup; L=$(render "$(wtp "$_wr/hook" '{"name":"feat","path":"'"$_wr/hook"'","branch":"worktree-feat","original_cwd":"'"$_wr/orig"'"}')" 2)
 check "worktree の中でブランチを切り替えたら出す" "$(has 'zz-wt-br' "$L")" "$L"
+# worktree の下の階層・名前が前方一致するだけの兄弟・path の無い payload
+mkdir -p "$_wr/hook/sub" "$_wr/hook2"
+setup; L=$(render "$(wtp "$_wr/hook/sub" '{"name":"feat","path":"'"$_wr/hook"'","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree の下の階層でも original_cwd を出す" "$(has "$_wr/orig" "$L")" "$L"
+setup; L=$(render "$(wtp "$_wr/hook2" '{"name":"feat","path":"'"$_wr/hook"'","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree.path と前方一致するだけの兄弟では original_cwd を出さない" "$(all "$(has "$_wr/hook2" "$L")" "$(no '/orig' "$L")")" "$L"
+setup; L=$(render "$(wtp "$_wr/hook" '{"name":"feat","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree.path が無くても original_cwd を出す" "$(has "$_wr/orig" "$L")" "$L"
+setup; L=$(render "$(wtp "$_wr/proj/.claude/worktrees/feat" '{"name":"feat","path":"'"$_wr/proj/.claude/worktrees/feat"'","original_cwd":"'"$_wr/proj/sub"'"}')" 2)
+check "Claude の worktree でも /.claude/worktrees/ で切るより original_cwd を先に使う" "$(has "$_wr/proj/sub" "$L")" "$L"
 # **/cd で worktree の外に出たら今のディレクトリを出す**（ブランチも今のディレクトリの repo から取るので、パスと揃える）
 mkdir -p "$_wr/out"
 setup; L=$(render "$(wtp "$_wr/out" '{"name":"feat","path":"'"$_wr/hook"'","original_cwd":"'"$_wr/orig"'"}')" 2)
