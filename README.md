@@ -65,13 +65,13 @@ command -v jq git   # 2 行とも出れば OK。jq が無ければ brew install 
 
 **3. settings に足す**
 
-`statusLine` だけを書き込み、ほかの設定は残します。以前の版で入れた `subagentStatusLine` は消します。書き込む直前の内容は `settings.json.bak` に残ります。settings が JSON として読めなければ、何も変えずに止まります。
+`statusLine` だけを書き込み、ほかの設定は残します。以前の版で入れた `subagentStatusLine` は消します。書き込む直前の内容は `settings.json.bak` に残ります。settings が JSON のオブジェクトとして読めなければ、何も変えずに止まります。
 
 ```sh
 f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 d="$HOME/src/claude-code-statusline"
 [ -s "$f" ] || echo '{}' > "$f"
-jq empty "$f" && cp "$f" "$f.bak" && jq --arg d "$d" '
+jq -e 'type == "object"' "$f" >/dev/null && cp "$f" "$f.bak" && jq --arg d "$d" '
   .statusLine = {"type": "command", "command": ("/bin/bash " + $d + "/statusline-command.sh"), "refreshInterval": 30}
   | del(.subagentStatusLine)
 ' "$f.bak" > "$f"
