@@ -321,11 +321,12 @@ done
 
 echo "── ゲージ ──"
 # **ゲージは数値の代わりではなく、数値の隣に置く比較の道具**（単独では 5% と 40% が読めない）
-# context は % で終わり、分母を付けない（% は auto-compact の窓に対する値で、context_window_size はモデルの窓）
+# context に分母を付けない（% は auto-compact の窓に対する値で、context_window_size はモデルの窓）
 for pct in 0 1 4 43 88 100; do
   setup
   L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s,"context_window_size":1000000}}' "$D" "$pct")" 3)
-  check "context ${pct}% にゲージと数値が並び、分母を付けない" "$(all "$([[ "$L" == *" ${pct}%" ]] && echo 1)" "$(no '1M' "$L")")" "$L"
+  check "context ${pct}% にゲージと数値が並ぶ" "$(has "${pct}%" "$L")" "$L"
+  check "context ${pct}% に分母を付けない" "$(no '1M' "$L")" "$L"
 done
 setup
 L=$(render "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":100}}' "$D")" 3)
