@@ -1,5 +1,5 @@
 #!/bin/bash
-# Built against Claude Code 2.1.335
+# Built against Claude Code 2.1.346
 set -uo pipefail
 readonly RST=$'\033[0m' YLW=$'\033[33m' RED=$'\033[31m'
 readonly CTX_OK=$'\033[38;5;82m'
