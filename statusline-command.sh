@@ -196,7 +196,7 @@ readonly _USEP=$'\037'
 
 # 入れ子の index は各段に ?（? は直前の 1 段にしか効かない）。// "" は型変更を防がないので算術と時刻整形は type != "number" で守る。
 # boolean は == false / == true で読む（// は false を absent に畳む）。
-model="" model_id="" effort_level="" current_dir="." wt_name="" used_pct=""
+model="" model_id="" effort_level="" current_dir="." wt_name="" wt_cwd="" wt_path="" wt_branch="" used_pct=""
 five_pct="" five_at="" seven_pct="" seven_at="" session_id="" session_name="" cc_version="" cost_cents=0
 pc_state="" pc_cause="" pc_ttl="" pc_ep="" pc_exp="" pc_ml="" pc_mt="" _NOW=0 fast_mode=false _jq_ok=1
 tz_setting="" tf_setting="" five_ep="" seven_ep=""
@@ -214,6 +214,9 @@ _jq=$(jq -r --rawfile _settings "$_settings_file" '
   @sh "effort_level=\(.effort?.level? // "" | tostring | gsub("[[:cntrl:]]"; " "))",
   @sh "current_dir=\(.workspace?.current_dir? // .cwd? // "." | tostring | gsub("[[:cntrl:]]"; " "))",
   @sh "wt_name=\(.worktree?.name? // "" | tostring | gsub("[[:cntrl:]]"; " "))",
+  @sh "wt_cwd=\(.worktree?.original_cwd? // null | if type == "string" then gsub("[[:cntrl:]]"; " ") else "" end)",
+  @sh "wt_path=\(.worktree?.path? // null | if type == "string" then gsub("[[:cntrl:]]"; " ") else "" end)",
+  @sh "wt_branch=\(.worktree?.branch? // null | if type == "string" then gsub("[[:cntrl:]]"; " ") else "" end)",
   @sh "used_pct=\(.context_window?.used_percentage? // null | if type != "number" then "" else round end)",
   @sh "five_pct=\(.rate_limits?.five_hour?.used_percentage? // null | if type != "number" then "" else round end)",
   @sh "five_ep=\(.rate_limits?.five_hour?.resets_at? // null | if type != "number" then "" else floor end)",
@@ -509,7 +512,9 @@ if [[ -n "$_gd" ]]; then
 fi
 
 _path="$current_dir"
-if [[ -n "$wt_name" && "$_path" == *"$WT_MARKER"* ]]; then _path="${_path%%"$WT_MARKER"*}"; fi
+# hook で作った worktree のパスは WT_MARKER を含まないので、入る前のディレクトリ（original_cwd）を先に見る
+if [[ -n "$wt_cwd" && ( -z "$wt_path" || "$_path" == "$wt_path" || "$_path" == "$wt_path"/* ) ]]; then _path="$wt_cwd"
+elif [[ -n "$wt_name" && "$_path" == *"$WT_MARKER"* ]]; then _path="${_path%%"$WT_MARKER"*}"; fi
 if [[ "$_path" == "$HOME" ]]; then _path="~"
 elif [[ "$_path" == "$HOME"/* ]]; then _path="~${_path#"$HOME"}"; fi
 
@@ -545,7 +550,8 @@ has_val "$session_id" && line1+=("${DIM}${session_id}${RST}")
 
 [[ "$_path" != "." ]] && line2+=("$_path")
 has_val "$wt_name" && line2+=("${DIM}🌲${wt_name}${RST}")
-has_val "$branch" && line2+=("${_branch_col}${branch}${RST}")
+# Claude Code が worktree に作ったブランチ（worktree.branch）は 🌲 と重なるので出さない
+has_val "$branch" && [[ "$branch" != "$wt_branch" ]] && line2+=("${_branch_col}${branch}${RST}")
 has_val "$op" && line2+=("${RED}${op}${RST}")
 ((conflicts > 0)) && line2+=("${RED}!${conflicts}${RST}")
 _chg=""

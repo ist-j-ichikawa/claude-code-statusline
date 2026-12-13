@@ -10,7 +10,7 @@ Claude Code の statusline を 3 行で描く bash スクリプト 1 本です�
 
 ```
 acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.335  0f3a9c2e-5b7d-4e21-9c4a-8d2f6e1b3a70
-~/dev/acme-web  🌲fix-auth  worktree-fix-auth  merge  !1  ↑2 ↓1
+~/dev/acme-web  🌲fix-auth  merge  !1  ↑2 ↓1
 ⣿⣿⣦   52%  $3.46  cache 5m 19:42 miss 19:37 tools_changed +2 -1  5h:⣿⣤    31% 21:40  week:⣿⣿    40% Sat 16:00  Fable:⣿⣿⣀   44%
 ```
 
@@ -25,6 +25,7 @@ acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.335  0f3a9c2e-5b7d-4e21-9c4a-
 **2 行目: どこを触っているか**
 
 - パス、worktree の名前（`🌲`）、ブランチです。detached HEAD では `HEAD@1a2b3c4` を赤で出します。
+- worktree の中では、パスは worktree に入る前のディレクトリになります（`/cd` で worktree の外に出ると、今のディレクトリに戻ります）。Claude Code が worktree に作ったブランチ（`worktree-fix-auth`）は `🌲` と重なるので出さず、別のブランチに切り替えると出します。
 - 進行中の git 操作（`merge`、`rebase 1/2`、`am`、`cherry-pick`、`revert`、`bisect`）を赤で出します。
 - `!1` は conflict のあるファイルの数、`↑2 ↓1` は upstream に対する ahead と behind です。
 

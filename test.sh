@@ -123,7 +123,8 @@ echo "── 抽出: 型が変わっても全滅しない ──"
 for bad in \
   '{"version":1,"model":"s","effort":"s","workspace":"s","context_window":"s","rate_limits":"s","cost":"s","prompt_cache":"s","worktree":7}' \
   '{"rate_limits":{"five_hour":"s","seven_day":3},"prompt_cache":{"last_miss_cause":"s"},"cost":{"total_cost_usd":"s"},"context_window":{"used_percentage":"s"}}' \
-  '{"effort":"high"}' '{"model":5}' '{"cost":{"total_cost_usd":null}}' '{"fast_mode":{}}' '{"fast_mode":"true"}'
+  '{"effort":"high"}' '{"model":5}' '{"cost":{"total_cost_usd":null}}' '{"fast_mode":{}}' '{"fast_mode":"true"}' \
+  '{"worktree":{"name":"n","original_cwd":["x"],"branch":3}}'
 do
   setup
   O=$(render "$bad")
@@ -411,12 +412,13 @@ L=$(HOME=/nonexistent-home render "$(printf '{"version":"2.1.260","model":{"disp
 check "\$HOME 配下は畳む" "$(has '~/dev' "$L")" "$L"
 
 # **⑥ 表示に載る文字列の制御文字**（改行が 3 行契約を割り、ESC が ANSI 注入になる）
-for fld in current_dir model version; do
+for fld in current_dir model version original_cwd; do
   setup
   case "$fld" in
     current_dir) J='{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"/tmp/a\nb"},"context_window":{"used_percentage":31}}' ;;
     model)       J='{"version":"2.1.260","model":{"display_name":"Op\nus"},"workspace":{"current_dir":"'"$D"'"},"context_window":{"used_percentage":31}}' ;;
     version)     J='{"version":"2.1\n260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"'"$D"'"},"context_window":{"used_percentage":31}}' ;;
+    original_cwd) J='{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"'"$D"'"},"worktree":{"name":"n","original_cwd":"/tmp/a\nb"},"context_window":{"used_percentage":31}}' ;;
   esac
   O=$(render "$J")
   check "$fld に改行が入っても契約を守る" "$(contract "$O")" "$O"
@@ -432,6 +434,36 @@ RAW=$(printf '%s' "$(printf '{"version":"2.1.260","model":{"display_name":"Opus 
     /bin/bash "$S" 2>/dev/null | sed -n 2p)
 check "detached HEAD は短縮 sha を出す" "$(has 'HEAD@' "$RAW")" "$(printf '%s' "$RAW" | tr -d '\033')"
 check "detached HEAD は赤（状態の色）" "$(has "$(printf '\033[31m')" "$RAW")" "色コード無し"
+
+echo "── 2 行目: worktree ──"
+# **パスは worktree に入る前のディレクトリ（`original_cwd`）。** パスに `/.claude/worktrees/` を含まない
+# hook の worktree で見る（文字列で切る実装に戻すと worktree のパスがそのまま出る）。ブランチは git の
+# 実物に `zz-wt-br` を持たせ、payload の `worktree.branch` だけを変えて「同じ／違う／無い」を見る。
+_wr=$(mkd)
+( mkdir -p "$_wr/hook" && cd "$_wr/hook" && git init -q . \
+  && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m x && git checkout -q -b zz-wt-br ) >/dev/null 2>&1
+wtp() {  # wtp CURRENT_DIR WORKTREE_JSON → payload
+  printf '{"version":"2.1.260","model":{"display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":31},"worktree":%s}' "$1" "$2"
+}
+setup; L=$(HOME="$_wr" render "$(wtp "$_wr/hook" '{"name":"feat","path":"'"$_wr/hook"'","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree では入る前のディレクトリ（original_cwd）を ~ で畳んで出す" "$(has '~/orig' "$L")" "$L"
+check "worktree では worktree 自身のパスを出さない" "$(all "$(no '/hook' "$L")" "$(has '🌲feat' "$L")")" "$L"
+check "worktree.branch が無い（hook の worktree）ならブランチを出す" "$(has 'zz-wt-br' "$L")" "$L"
+setup; L=$(render "$(wtp "$_wr/hook" '{"name":"feat","path":"'"$_wr/hook"'","branch":"zz-wt-br","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "ブランチが worktree.branch と同じなら出さない（🌲 と重なる）" \
+  "$(all "$(no 'zz-wt-br' "$L")" "$(has '🌲feat' "$L")" "$(has "$_wr/orig" "$L")")" "$L"
+setup; L=$(render "$(wtp "$_wr/hook" '{"name":"feat","path":"'"$_wr/hook"'","branch":"worktree-feat","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree の中でブランチを切り替えたら出す" "$(has 'zz-wt-br' "$L")" "$L"
+# **/cd で worktree の外に出たら今のディレクトリを出す**（ブランチも今のディレクトリの repo から取るので、パスと揃える）
+mkdir -p "$_wr/out"
+setup; L=$(render "$(wtp "$_wr/out" '{"name":"feat","path":"'"$_wr/hook"'","original_cwd":"'"$_wr/orig"'"}')" 2)
+check "worktree の外にいるときは original_cwd ではなく今のディレクトリを出す" "$(all "$(has "$_wr/out" "$L")" "$(no '/orig' "$L")")" "$L"
+# **original_cwd の無い payload は `/.claude/worktrees/` の手前で切る**（文字列でない original_cwd も同じ扱い）
+for _oc in '' ',"original_cwd":["ZZCWD"]'; do
+  setup; L=$(render "$(wtp "$_wr/proj/.claude/worktrees/feat" '{"name":"feat"'"$_oc"'}')" 2)
+  check "original_cwd が${_oc:+文字列で}無ければ /.claude/worktrees/ の手前で切る" \
+    "$(all "$(has "$_wr/proj" "$L")" "$(no '.claude/worktrees' "$L")" "$(no 'ZZCWD' "$L")")" "$L"
+done
 
 echo "── prompt_cache: caching_observed の gate（2.1.270）──"
 # **キャッシュトークンを報告しないプロバイダ / ゲートウェイでは `warm` が常に `false`** なので、

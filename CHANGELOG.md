@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.25.0] - 2026-12-13
+
+### Changed
+
+- worktree の中では、Claude Code が worktree に作ったブランチ（`worktree.branch`）を 2 行目に出さないようにしました。`🌲` の名前と同じことを言っているためです。表示は `~/dev/proj  🌲fix-auth  worktree-fix-auth` → `~/dev/proj  🌲fix-auth` になります。worktree の中で別のブランチに切り替えたときと、hook で作った worktree（`worktree.branch` が無い）では、これまでどおりブランチを出します
+
+### Fixed
+
+- hook で作った worktree では、2 行目に worktree そのもののパスが出ていました。パスから `/.claude/worktrees/` より後ろを切って元のディレクトリを出していたので、そこを通らない worktree では切れなかったためです。いまは Claude Code が渡す `worktree.original_cwd`（worktree に入る前のディレクトリ）を出します。`/cd` で worktree の外に出ているときは、今のディレクトリを出します（ブランチも今のディレクトリの repo から取るので、揃えるため）。`original_cwd` が来ないときは、これまでどおり `/.claude/worktrees/` の手前で切ります
+
 ## [2.24.0] - 2026-12-11
 
 ### Changed
