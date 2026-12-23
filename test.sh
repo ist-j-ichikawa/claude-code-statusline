@@ -805,8 +805,8 @@ for _mv in \
   'claude-sonnet-5|Sonnet 5|244|110 28' 'claude-sonnet-4-6|Sonnet 4.6|244|110 79' \
   'claude-sonnet-4-5-20250929|Sonnet 4.5|244|110 214' \
   'claude-haiku-5-5|Haiku 5.5|168|175 222 244' 'claude-haiku-4-5-20251001|Haiku 4.5|244|168 183' \
-  'claude-fable-5-2|Fable 5.2|73|98 140 182 244' 'claude-fable-5-1|Fable 5.1|244|73 95' \
-  'claude-fable-5|Fable 5|244|73 178'; do
+  'claude-fable-5-2|Fable 5.2|168|73 98 140 182 244' 'claude-fable-5-1|Fable 5.1|244|168 95' \
+  'claude-fable-5|Fable 5|244|168 178'; do
   IFS='|' read -r _id _dn _want _old <<EOF_MV
 $_mv
 EOF_MV
@@ -816,10 +816,10 @@ EOF_MV
   check "$_dn は ${_want} の 1 色（最新は tier の色・古い版はグレー）" "$_ok" "色: $C"
 done
 # 3 行目の `Fable:` は版を持たない（`/usage` の `limits[]` は `"Fable"` だけ）= generic の arm。
-# 名前から `:` の先まで、Line 1 の Fable と同じ 73 の 1 色が切れずに続く。
+# 名前から `:` の先まで、Line 1 の Fable と同じ 168 の 1 色が切れずに続く。
 setup; seed "" 39 "6 16:00"; O=$(rawr "$(pay "$FIVE")" 3)
-check "3 行目の版なし Fable: も 73 の 1 色で続く" \
-  "$(has $'\033[38;5;73mFable:' "$O")" "$(printf '%s' "$O" | cat -v)"
+check "3 行目の版なし Fable: も 168 の 1 色で続く" \
+  "$(has $'\033[38;5;168mFable:' "$O")" "$(printf '%s' "$O" | cat -v)"
 
 echo "── --subagent は削除した（2.18.0）──"
 # settings に `subagentStatusLine` が残っている人のために、`--subagent` では**何も出さず exit 0**。

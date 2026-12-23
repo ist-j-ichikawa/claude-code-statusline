@@ -8,7 +8,7 @@ readonly ANTH=$'\033[38;5;180m' BDCK=$'\033[38;5;72m' VTEX=$'\033[38;5;33m' FNDY
 readonly GIT=$'\033[38;5;202m'
 readonly AHEAD_COL=$'\033[38;5;71m'
 readonly BEHIND_COL=$'\033[38;5;203m'
-readonly OPUS_COL=$'\033[38;5;107m' SONNET_COL=$'\033[38;5;110m' HAIKU_COL=$'\033[38;5;168m' FABLE_COL=$'\033[38;5;73m'
+readonly OPUS_COL=$'\033[38;5;107m' SONNET_COL=$'\033[38;5;110m' HAIKU_COL=$'\033[38;5;168m' FABLE_COL=$'\033[38;5;168m'
 readonly MODEL_LATEST=("opus 5.6" "sonnet 5.6" "haiku 5.5" "fable 5.2")
 readonly MODEL_OLD=$'\033[38;5;244m'
 readonly DIMVER=$'\033[38;5;248m'
