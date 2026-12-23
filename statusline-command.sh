@@ -1,5 +1,5 @@
 #!/bin/bash
-# Built against Claude Code 2.1.346
+# Built against Claude Code 2.1.357
 set -uo pipefail
 readonly RST=$'\033[0m' YLW=$'\033[33m' RED=$'\033[31m'
 readonly CTX_OK=$'\033[38;5;82m'
@@ -8,11 +8,8 @@ readonly ANTH=$'\033[38;5;180m' BDCK=$'\033[38;5;72m' VTEX=$'\033[38;5;33m' FNDY
 readonly GIT=$'\033[38;5;202m'
 readonly AHEAD_COL=$'\033[38;5;71m'
 readonly BEHIND_COL=$'\033[38;5;203m'
-readonly FABLE_PAL=(98 140 182)
-readonly OPUS_PAL=(130 173 215)
-readonly SONNET_PAL=(25 68 110 153)
-readonly HAIKU_PAL=(168 175 222)
-readonly MODEL_LATEST=("opus 5.5" "sonnet 5.5" "haiku 5.5" "fable 5.2")
+readonly OPUS_COL=$'\033[38;5;107m' SONNET_COL=$'\033[38;5;110m' HAIKU_COL=$'\033[38;5;168m' FABLE_COL=$'\033[38;5;73m'
+readonly MODEL_LATEST=("opus 5.6" "sonnet 5.6" "haiku 5.5" "fable 5.2")
 readonly MODEL_OLD=$'\033[38;5;244m'
 readonly DIMVER=$'\033[38;5;248m'
 readonly VEROLD="$RED"
@@ -78,10 +75,10 @@ model_color() {
     done
   fi
   case "$_key" in
-    fable*)  gradient "$1" "$_ms" ${FABLE_PAL[@]+"${FABLE_PAL[@]}"} ;;
-    opus*)   gradient "$1" "$_ms" ${OPUS_PAL[@]+"${OPUS_PAL[@]}"} ;;
-    sonnet*) gradient "$1" "$_ms" ${SONNET_PAL[@]+"${SONNET_PAL[@]}"} ;;
-    haiku*)  gradient "$1" "$_ms" ${HAIKU_PAL[@]+"${HAIKU_PAL[@]}"} ;;
+    fable*)  printf -v "$1" '%s' "${FABLE_COL}${_ms}${RST}" ;;
+    opus*)   printf -v "$1" '%s' "${OPUS_COL}${_ms}${RST}" ;;
+    sonnet*) printf -v "$1" '%s' "${SONNET_COL}${_ms}${RST}" ;;
+    haiku*)  printf -v "$1" '%s' "${HAIKU_COL}${_ms}${RST}" ;;
     *)       printf -v "$1" '%s' "$_ms" ;;
   esac
 }
@@ -538,7 +535,7 @@ has_val "$peer" && line1+=("$peer")
 if [[ -n "$provider" ]]; then line1+=("$provider")
 elif has_val "$plan_type"; then plan_label _pl "$plan_type" "$rate_tier"; line1+=("${ANTH}Anthropic(${_pl})${RST}")
 fi
-# " (1M context)" は落とす（残すとグラデのスイープが伸びて色が読めない）
+# " (1M context)" は落とす（1M は既定なので、モデルの見分けにならない）
 if has_val "$model"; then
   _mshow="${model% (1M context)}"
   model_color _mc "$_mshow" "$model_id"; line1+=("$_mc")
@@ -604,15 +601,10 @@ while [[ -n "$_rest" ]]; do
   [[ -n "$_week_shown" && "$_mrst" == "$seven_at" ]] && _mrst=""
   model_color _mcol "$_mname"
   braille_bar "$_mpct" _mb
-  _ecol=""
-  if [[ "$_mcol" == *$'\033['* ]]; then
-    _et="${_mcol%$'\033[0m'}"; _et="${_et##*$'\033['}"; _et="${_et%%m*}"
-    [[ "$_et" =~ ^[0-9\;]+$ ]] && _ecol=$'\033['"${_et}m"
-  fi
   if ((10#$_mpct >= LIMIT_HI)); then
     line3+=("${RED}${_mname}:${_mb} ${_mpct}%${_mrst:+ $_mrst}${RST}")
   else
-    line3+=("${_mcol}${_ecol}:${_mb} ${_mpct}%${_mrst:+ $_mrst}${RST}")
+    line3+=("${_mcol%"$RST"}:${_mb} ${_mpct}%${_mrst:+ $_mrst}${RST}")
   fi
 done
 

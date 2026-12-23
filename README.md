@@ -9,7 +9,7 @@ Claude Code の statusline を 3 行で描く bash スクリプト 1 本です�
 色を外すと、次のように出ます。値が無い要素は出しません。Claude Code は行を右端で切るので、左の要素ほど狭い画面でも残ります。
 
 ```
-acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.346  0f3a9c2e-5b7d-4e21-9c4a-8d2f6e1b3a70
+acme-web-43  Anthropic(Max)  Opus 5.6  xhigh  v2.1.357  0f3a9c2e-5b7d-4e21-9c4a-8d2f6e1b3a70
 ~/dev/acme-web  🌲fix-auth  merge  !1  ↑2 ↓1
 ⣿⣿⣦   52%  $3.46  cache 5m 19:42 miss 19:37 tools_changed +2 -1  5h:⣿⣤    31% 21:40  week:⣿⣿    40% Sat 16:00  Fable:⣿⣿⣀   44%
 ```
@@ -18,8 +18,8 @@ acme-web-43  Anthropic(Max)  Opus 5.5  xhigh  v2.1.346  0f3a9c2e-5b7d-4e21-9c4a-
 
 - `acme-web-43` は宛名（セッション間メッセージの宛先）です。名前を付けなくても自動で付きます。セッション名と同じなら出しません。
 - `Anthropic(Max)` は課金先とプランです。Bedrock、Vertex、Foundry では課金先だけを出します。
-- `Opus 5.5` はモデルです。最新より古い版はグレーになります。その後ろに reasoning effort と、fast モードなら `fast` が付きます。
-- `v2.1.346` は Claude Code の版です。最新版より古いと赤、追いついていれば薄く出します。
+- `Opus 5.6` はモデルです。最新より古い版はグレーになります。その後ろに reasoning effort と、fast モードなら `fast` が付きます。
+- `v2.1.357` は Claude Code の版です。最新版より古いと赤、追いついていれば薄く出します。
 - 末尾の薄い文字列は session id です。会話ログ `~/.claude/projects/<dir>/<id>.jsonl` を引く鍵で、メッセージの宛先には使えません。
 
 **2 行目: どこを触っているか**
@@ -80,7 +80,7 @@ jq -e 'type == "object"' "$f" >/dev/null && cp "$f" "$f.bak" && jq --arg d "$d" 
 **4. 確かめる**
 
 ```sh
-printf '%s' '{"model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},"workspace":{"current_dir":"'"$PWD"'"},"context_window":{"used_percentage":42}}' \
+printf '%s' '{"model":{"id":"claude-opus-5-6","display_name":"Opus 5.6"},"workspace":{"current_dir":"'"$PWD"'"},"context_window":{"used_percentage":42}}' \
   | /bin/bash ~/src/claude-code-statusline/statusline-command.sh
 ```
 
