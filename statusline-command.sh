@@ -1,18 +1,18 @@
 #!/bin/bash
 # Built against Claude Code 2.1.357
 set -uo pipefail
+# 色は RGB で直接指定する。256 色の番号はテーマに合わせて置き換える端末（Rex など）があり、狙った色にならない
 readonly RST=$'\033[0m' YLW=$'\033[33m' RED=$'\033[31m'
-readonly CTX_OK=$'\033[38;5;82m'
+readonly CTX_OK=$'\033[38;2;95;255;0m'
 readonly DIM=$'\033[2m'
-readonly ANTH=$'\033[38;5;180m' BDCK=$'\033[38;5;72m' VTEX=$'\033[38;5;33m' FNDY=$'\033[38;5;39m'
-readonly GIT=$'\033[38;5;202m'
-readonly AHEAD_COL=$'\033[38;5;71m'
-readonly BEHIND_COL=$'\033[38;5;203m'
-# モデルと effort は RGB で直接指定する。256 色の番号はテーマに合わせて置き換える端末（Rex など）があり、狙った色にならない
+readonly ANTH=$'\033[38;2;215;175;135m' BDCK=$'\033[38;2;95;175;135m' VTEX=$'\033[38;2;0;135;255m' FNDY=$'\033[38;2;0;175;255m'
+readonly GIT=$'\033[38;2;255;95;0m'
+readonly AHEAD_COL=$'\033[38;2;95;175;95m'
+readonly BEHIND_COL=$'\033[38;2;255;95;95m'
 readonly OPUS_COL=$'\033[38;2;135;175;95m' SONNET_COL=$'\033[38;2;135;175;215m' HAIKU_COL=$'\033[38;2;215;95;135m' FABLE_COL=$'\033[38;2;215;95;135m'
 readonly MODEL_LATEST=("opus 5.6" "sonnet 5.6" "haiku 5.5" "fable 5.2")
 readonly MODEL_OLD=$'\033[38;2;128;128;128m'
-readonly DIMVER=$'\033[38;5;248m'
+readonly DIMVER=$'\033[38;2;168;168;168m'
 readonly VEROLD="$RED"
 readonly EFFORT_LOW=$'\033[38;2;255;193;7m'
 readonly EFFORT_MED=$'\033[38;2;78;186;101m'
@@ -20,9 +20,9 @@ readonly EFFORT_HIGH=$'\033[38;2;177;185;249m'
 readonly EFFORT_XHIGH=$'\033[38;2;175;135;255m'
 readonly EFFORT_MAX_PAL=('155;130;200' '200;130;180' '235;95;87')
 
-readonly FAST=$'\033[38;5;190m'
-readonly SPEND=$'\033[38;5;220m'  # 将来の usage credits 用に予約
-readonly COST=$'\033[38;5;179m'
+readonly FAST=$'\033[38;2;215;255;0m'
+readonly SPEND=$'\033[38;2;255;215;0m'  # 将来の usage credits 用に予約
+readonly COST=$'\033[38;2;215;175;95m'
 
 readonly WT_MARKER='/.claude/worktrees/'
 
@@ -174,9 +174,9 @@ else
   readonly SECURESTORAGE_HASH_DIR="$DEFAULT_HASH_DIR"
 fi
 
-readonly COLD=$'\033[38;5;111m'
-readonly CACHE_WARM=$'\033[38;5;209m'
-readonly LIMIT_COL=$'\033[38;5;116m'
+readonly COLD=$'\033[38;2;135;175;255m'
+readonly CACHE_WARM=$'\033[38;2;255;135;95m'
+readonly LIMIT_COL=$'\033[38;2;135;215;215m'
 
 readonly CACHE_BASE="${CLAUDE_STATUSLINE_V2_CACHE_DIR:-${TMPDIR:-/tmp}/claude-statusline-v2-$UID}"
 _cfgk="${CONFIG_DIR//\//_}"

@@ -1,6 +1,6 @@
 # claude-code-statusline
 
-Claude Code の statusline を 3 行で出します。macOS 専用です。
+Claude Code の statusline を 3 行で出します。macOS 専用で、24-bit カラーの端末向けです。
 
 ![3 行の statusline](https://github.com/user-attachments/assets/fd96760c-d9e6-4f2c-9688-fb2848a7060a)
 

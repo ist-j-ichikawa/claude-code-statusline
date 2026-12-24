@@ -552,19 +552,19 @@ ends() { case "$2" in *"$1") printf 1 ;; esac; }   # ends SUFFIX HAYSTACK
 setup
 _raw=$(rawr "$(pay "${PCW}${E5}}")" 3)
 check "warm は橙 209 で、行末で閉じる" \
-  "$(all "$(has $'\033[38;5;209mcache 5m' "$_raw")" "$(ends "$(printf '\033[0m')" "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
+  "$(all "$(has $'\033[38;2;255;135;95mcache 5m' "$_raw")" "$(ends "$(printf '\033[0m')" "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
 setup
 _raw=$(rawr "$(pay ',"prompt_cache":{"warm":false,"caching_observed":true,"ttl":"5m"}')" 3)
 check "cold は COLD の色で、行末で閉じる" \
-  "$(all "$(has $'\033[38;5;111mcold' "$_raw")" "$(ends "$(printf '\033[0m')" "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
+  "$(all "$(has $'\033[38;2;135;175;255mcold' "$_raw")" "$(ends "$(printf '\033[0m')" "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
 # **2.19.0: miss は warm の側に「miss <時刻> <原因>」で、miss の直後 5 分だけ出す。`×N` は出さない。**
 # miss でもキャッシュを書き直すので warm のまま。cold は放置で切れたときだけで、原因を付けない。
 # **対で持つ**: 窓の内（10 秒前）／外（400 秒前）／TTL が 1h でも 5 分で切る（1800 秒前）／未来の時刻。
-CW_SGR=$'\033[38;5;209m'  # warm の色（生リテラルで pin）
+CW_SGR=$'\033[38;2;255;135;95m'  # warm の色（生リテラルで pin）
 setup
 _raw=$(rawr "$(pay "$FIVE"',"cost":{"total_cost_usd":12.3}')" 3)
 check "5h は淡いアクア 116、\$ は金 179（2.19.0）" \
-  "$(all "$(has $'\033[38;5;116m5h:' "$_raw")" "$(has $'\033[38;5;179m$12.30' "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
+  "$(all "$(has $'\033[38;2;135;215;215m5h:' "$_raw")" "$(has $'\033[38;2;215;175;95m$12.30' "$_raw")")" "$(printf '%s' "$_raw" | cat -v)"
 LM=$((NOW - 10)); MT=$(TZ=UTC date -r "$LM" +%H:%M)
 PCM=',"prompt_cache":{"warm":true,"caching_observed":true,"ttl":"5m","expires_at":'"$E5"',"last_miss_at":'"$LM"
 setup
@@ -836,6 +836,8 @@ check "bash 4+ 構文が無い" \
 check "GNU 専用の flag が無い（stat -c / date -d / md5sum 等）" \
   "$([ "$(grep -nE '\bstat -c|\bdate -d|\bdate --date|\bmd5sum|readlink -f|grep -P' "$S" | grep -cvE '^[0-9]+: *#')" = 0 ] && echo 1)" \
   "$(grep -nE '\bstat -c|\bdate -d|\bmd5sum|readlink -f|grep -P' "$S" | grep -vE '^[0-9]+: *#' | head -3)"
+check "256 色の番号を使っていない（端末のテーマが別の色に置き換える）" \
+  "$([ "$(grep -c '38;5;' "$S")" = 0 ] && echo 1)" "$(grep -n '38;5;' "$S" | head -3)"
 check "生の制御文字が埋まっていない" "$([ "$(grep -c "$US" "$S")" = 0 ] && echo 1)" "$(grep -n "$US" "$S" | head -2)"
 check "source していない（1 ファイルで完結）" \
   "$([ "$(grep -cE '^[[:space:]]*(source|\.) ' "$S")" = 0 ] && echo 1)" "$(grep -nE '^[[:space:]]*(source|\.) ' "$S")"
