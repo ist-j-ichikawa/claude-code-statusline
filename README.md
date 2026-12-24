@@ -2,7 +2,7 @@
 
 Claude Code の statusline を 3 行で出します。macOS 専用です。
 
-![3 行の statusline](https://github.com/user-attachments/assets/b9265836-1fb0-4eb9-b594-3a6f5b5cc49d)
+![3 行の statusline](https://github.com/user-attachments/assets/cf6e9960-ab0c-4dec-9984-464b3ef66f5f)
 
 1. **どのセッションか**: プラン、モデル、effort、Claude Code の版、session id
 2. **どこを触っているか**: パス、ブランチ、進行中の git 操作

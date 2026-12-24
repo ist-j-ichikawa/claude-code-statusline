@@ -13,10 +13,10 @@ readonly MODEL_LATEST=("opus 5.6" "sonnet 5.6" "haiku 5.5" "fable 5.2")
 readonly MODEL_OLD=$'\033[38;5;244m'
 readonly DIMVER=$'\033[38;5;248m'
 readonly VEROLD="$RED"
-readonly EFFORT_LOW=$'\033[38;5;178m'
+readonly EFFORT_LOW=$'\033[38;5;214m'
 readonly EFFORT_MED=$'\033[38;5;71m'
-readonly EFFORT_HIGH=$'\033[38;5;105m'
-readonly EFFORT_XHIGH=$'\033[38;5;99m'
+readonly EFFORT_HIGH=$'\033[38;5;147m'
+readonly EFFORT_XHIGH=$'\033[38;5;141m'
 readonly EFFORT_MAX_PAL=(99 170 209)
 
 readonly FAST=$'\033[38;5;190m'
