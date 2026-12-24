@@ -8,16 +8,17 @@ readonly ANTH=$'\033[38;5;180m' BDCK=$'\033[38;5;72m' VTEX=$'\033[38;5;33m' FNDY
 readonly GIT=$'\033[38;5;202m'
 readonly AHEAD_COL=$'\033[38;5;71m'
 readonly BEHIND_COL=$'\033[38;5;203m'
-readonly OPUS_COL=$'\033[38;5;107m' SONNET_COL=$'\033[38;5;110m' HAIKU_COL=$'\033[38;5;168m' FABLE_COL=$'\033[38;5;168m'
+# モデルと effort は RGB で直接指定する。256 色の番号はテーマに合わせて置き換える端末（Rex など）があり、狙った色にならない
+readonly OPUS_COL=$'\033[38;2;135;175;95m' SONNET_COL=$'\033[38;2;135;175;215m' HAIKU_COL=$'\033[38;2;215;95;135m' FABLE_COL=$'\033[38;2;215;95;135m'
 readonly MODEL_LATEST=("opus 5.6" "sonnet 5.6" "haiku 5.5" "fable 5.2")
-readonly MODEL_OLD=$'\033[38;5;244m'
+readonly MODEL_OLD=$'\033[38;2;128;128;128m'
 readonly DIMVER=$'\033[38;5;248m'
 readonly VEROLD="$RED"
-readonly EFFORT_LOW=$'\033[38;5;214m'
-readonly EFFORT_MED=$'\033[38;5;71m'
-readonly EFFORT_HIGH=$'\033[38;5;147m'
-readonly EFFORT_XHIGH=$'\033[38;5;141m'
-readonly EFFORT_MAX_PAL=(99 170 209)
+readonly EFFORT_LOW=$'\033[38;2;255;193;7m'
+readonly EFFORT_MED=$'\033[38;2;78;186;101m'
+readonly EFFORT_HIGH=$'\033[38;2;177;185;249m'
+readonly EFFORT_XHIGH=$'\033[38;2;175;135;255m'
+readonly EFFORT_MAX_PAL=('155;130;200' '200;130;180' '235;95;87')
 
 readonly FAST=$'\033[38;5;190m'
 readonly SPEND=$'\033[38;5;220m'  # 将来の usage credits 用に予約
@@ -37,7 +38,7 @@ gradient() {
   local _den=$(( 2 * (_len - 1) ))
   for ((_i=0; _i<_len; _i++)); do
     if ((_den > 0)); then _idx=$(( (2 * _i * (_n - 1) + _len - 1) / _den )); else _idx=0; fi
-    _out+=$'\033[38;5;'"${_pal[_idx]}"'m'"${_txt:_i:1}"
+    _out+=$'\033[38;2;'"${_pal[_idx]}"'m'"${_txt:_i:1}"
   done
   printf -v "$_vn" '%s%s' "$_out" "$RST"
 }
@@ -69,7 +70,7 @@ model_color() {
       _t="${_lv%% *}"
       [[ "${_key%% *}" == "$_t" ]] || continue
       if ver_older "${_key#* }" "${_lv#* }"; then
-        printf -v "$1" '%s' "${MODEL_OLD}${_ms}${RST}"; return 0
+        printf -v "$1" '%s' "${MODEL_OLD}${_ms} (old)${RST}"; return 0
       fi
       break
     done

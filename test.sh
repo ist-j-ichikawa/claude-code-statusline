@@ -345,8 +345,8 @@ RED_ESC=$(printf '\033[31m'); DIM_ESC=$(printf '\033[2m')
 # **狙いを外した赤でも通る**。アンカーすればその要素が赤いことを直接見る。
 # **パレットの値（180 / 95 …）は焼き込まない** — 識別色は「可読性のため自由に調整して良い」ものなので、
 # 焼き込むと色を触った日に**枠のテストが赤くなって原因を誤らせる**。モデル色の有無は
-# **`38;5;` の異なる色数**で見る（赤に差し替わると、モデル色の 1 つぶん減る）。
-ncol() { printf '%s' "$1" | grep -o $'\033\[38;5;[0-9]*m' | sort -u | grep -c .; }
+# **`38;5;` / `38;2;` の異なる色数**で見る（赤に差し替わると、モデル色の 1 つぶん減る）。
+ncol() { printf '%s' "$1" | grep -oE $'\033\\[38;[25];[0-9;]*m' | sort -u | grep -c .; }
 lim() {  # lim FIVE SEVEN → payload
   printf '{"version":"2.1.260","model":{"id":"claude-opus-5","display_name":"Opus 5"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":31,"context_window_size":1000000},"rate_limits":{"five_hour":{"used_percentage":%s},"seven_day":{"used_percentage":%s}}}' "$D" "$1" "$2"
 }
@@ -786,40 +786,34 @@ echo "── モデル色 ──"
 # **色 assert は生のリテラルで書く**（`$OPUS_COL` のような定数で書くと、どんな値に変えても通って
 # 無断の再調整を検出できない）。**色は tier ごとに 1 色で、最新の版だけが持つ**（2.27.0 でグラデをやめた）。
 # 版ごとに 1 件ずつ見る — 「どれかが合う」で束ねると、旧い版の arm を戻す変更が緑のまま通る。
-# 昔の色（グラデだった頃の各段 / Opus 4.x coral 173 / Opus 5 の先頭 130 / Sonnet 4.6 teal 79 / Sonnet 4.5 amber 214 /
-# Sonnet 5 の先頭 28 / Haiku 4.x lavender 183 / Fable 5 の先頭 178 / Fable 5.1 の先頭 95）が無いことも見る。
-mcol() {  # mcol ID DISPLAY → Line 1 のモデル名に載った 38;5;N を空白区切りで
+# 色は RGB で直接指定する（256 色の番号は Rex のテーマが別の色に置き換える）。モデル名に番号の色が戻っていないことも見る。
+mline() {  # mline ID DISPLAY → Line 1（生のまま）
   setup
   printf '{"version":"2.1.281","model":{"id":"%s","display_name":"%s"},"workspace":{"current_dir":"/tmp"}}' "$1" "$2" \
-    | env CLAUDE_CONFIG_DIR="$CFG" CLAUDE_STATUSLINE_V2_CACHE_DIR="$CD" CLAUDE_STATUSLINE_NO_NET=1 /bin/bash "$S" 2>/dev/null \
-    | head -1 | grep -o $'\033\\[38;5;[0-9]*m' | sed 's/.*;//; s/m//' | sort -un | tr '\n' ' '
+    | env CLAUDE_CONFIG_DIR="$CFG" CLAUDE_STATUSLINE_V2_CACHE_DIR="$CD" CLAUDE_STATUSLINE_NO_NET=1 /bin/bash "$S" 2>/dev/null | head -1
 }
-# **最新より古い版はグレー 244 の 1 色**（tier の色が載らない）。**スクリプトより新しい版
+# **最新より古い版はグレーの 1 色で、後ろに ` (old)` が付く**。**スクリプトより新しい版
 # （ここでは架空の Opus 5.7）は古くない** — 「最新と一致しない」で判定する実装に戻すと、ここが赤くなる。
+_E=$'\033' _GRAY='128;128;128'
 for _mv in \
-  'claude-opus-5-6|Opus 5.6|107|130 173 215 244' 'claude-opus-5-7|Opus 5.7|107|130 173 215 244' \
-  'claude-opus-5-5|Opus 5.5|244|107 130 173 215' \
-  'claude-opus-5|Opus 5|244|107 130 173 215' 'claude-opus-4-6|Opus 4.6|244|107 130 173 215' \
-  'claude-sonnet-5-6|Sonnet 5.6|110|25 68 153 244' \
-  'claude-sonnet-5-5|Sonnet 5.5|244|110 25 68 153' \
-  'claude-sonnet-5|Sonnet 5|244|110 28' 'claude-sonnet-4-6|Sonnet 4.6|244|110 79' \
-  'claude-sonnet-4-5-20250929|Sonnet 4.5|244|110 214' \
-  'claude-haiku-5-5|Haiku 5.5|168|175 222 244' 'claude-haiku-4-5-20251001|Haiku 4.5|244|168 183' \
-  'claude-fable-5-2|Fable 5.2|168|73 98 140 182 244' 'claude-fable-5-1|Fable 5.1|244|168 95' \
-  'claude-fable-5|Fable 5|244|168 178'; do
-  IFS='|' read -r _id _dn _want _old <<EOF_MV
+  'claude-opus-5-6|Opus 5.6|135;175;95|' 'claude-opus-5-7|Opus 5.7|135;175;95|' \
+  "claude-opus-5-5|Opus 5.5|$_GRAY| (old)" "claude-opus-5|Opus 5|$_GRAY| (old)" "claude-opus-4-6|Opus 4.6|$_GRAY| (old)" \
+  'claude-sonnet-5-6|Sonnet 5.6|135;175;215|' \
+  "claude-sonnet-5-5|Sonnet 5.5|$_GRAY| (old)" "claude-sonnet-5|Sonnet 5|$_GRAY| (old)" \
+  "claude-sonnet-4-6|Sonnet 4.6|$_GRAY| (old)" "claude-sonnet-4-5-20250929|Sonnet 4.5|$_GRAY| (old)" \
+  'claude-haiku-5-5|Haiku 5.5|215;95;135|' "claude-haiku-4-5-20251001|Haiku 4.5|$_GRAY| (old)" \
+  'claude-fable-5-2|Fable 5.2|215;95;135|' "claude-fable-5-1|Fable 5.1|$_GRAY| (old)" "claude-fable-5|Fable 5|$_GRAY| (old)"; do
+  IFS='|' read -r _id _dn _want _mark <<EOF_MV
 $_mv
 EOF_MV
-  C=$(mcol "$_id" "$_dn"); _ok=1
-  for _n in $_want; do [ -n "$(has " $_n " " $C")" ] || _ok=""; done
-  for _n in $_old; do [ -n "$(no " $_n " " $C")" ] || _ok=""; done
-  check "$_dn は ${_want} の 1 色（最新は tier の色・古い版はグレー）" "$_ok" "色: $C"
+  C=$(mline "$_id" "$_dn")
+  check "$_dn は ${_want} の 1 色${_mark:+で (old) が付く}" "$(has "${_E}[38;2;${_want}m${_dn}${_mark}${_E}[0m" "$C")" "$(printf '%s' "$C" | cat -v)"
 done
 # 3 行目の `Fable:` は版を持たない（`/usage` の `limits[]` は `"Fable"` だけ）= generic の arm。
-# 名前から `:` の先まで、Line 1 の Fable と同じ 168 の 1 色が切れずに続く。
+# 名前から `:` の先まで、Line 1 の Fable と同じ 1 色が切れずに続く。
 setup; seed "" 39 "6 16:00"; O=$(rawr "$(pay "$FIVE")" 3)
-check "3 行目の版なし Fable: も 168 の 1 色で続く" \
-  "$(has $'\033[38;5;168mFable:' "$O")" "$(printf '%s' "$O" | cat -v)"
+check "3 行目の版なし Fable: も Line 1 と同じ 1 色で続く" \
+  "$(has $'\033[38;2;215;95;135mFable:' "$O")" "$(printf '%s' "$O" | cat -v)"
 
 echo "── --subagent は削除した（2.18.0）──"
 # settings に `subagentStatusLine` が残っている人のために、`--subagent` では**何も出さず exit 0**。
